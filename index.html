@@ -191,7 +191,10 @@ main:has(#home:not([hidden])),main:has(#recordsView:not([hidden])){margin-top:4p
 .narrativeNotes{margin:12px 0;overflow-wrap:anywhere}
 .narrativeNotes p{white-space:pre-wrap;margin:4px 0 12px}
 .narrativePlan img{display:block;width:100%;max-width:180px;height:auto;border-radius:8px}
-.narrativeEditor textarea{display:block;width:100%;min-height:330px;margin-top:8px}
+.narrativeEditor h3{margin:0 0 12px}
+.narrativePart{margin:10px 0}
+.narrativeEditor textarea{display:block;width:100%;min-height:5rem;margin-top:4px;resize:vertical}
+.narrativePreviousDraft{white-space:pre-wrap;overflow-wrap:anywhere}
 .narrativeReminder{margin:12px 0}
 @media(max-width:760px){
   .narrativeWorkspace.hasEssay{grid-template-columns:minmax(0,1fr)}
@@ -311,18 +314,17 @@ function restoreExpoSlots(raw){
   }
   return slots;
 }
-function bindWork(x,k,choices){const r=rec(x.id);r.attempted=true;const restoredChecks=[...(r.checks||[])];const key=()=>k==='cerita'?'plot'+r.choice:k==='pendirian'?r.stance:'tema';const getFields=()=>k==='cerita'?['Watak dan latar','Awalan','Konflik','Klimaks','Penyelesaian','Penutup']:['Pendahuluan',...((r.picks?.[k==='pendirian'?r.stance:k]||[]).slice().sort().map(v=>{const [j,i]=v.split(':').map(Number);return x.arguments[k==='pendirian'?(r.stance==='tidak'?1:0):j][i].title})),'Penutup'];function buttons(){const enough=k==='imbang'?discussionSelection(x,r.picks?.imbang).ready:k==='cerita'||expoPlan(r.notes[key()]||{},r.developed?.[key()]||{}).every(entry=>expoValues(entry).isi.trim());const reviewed=[...document.querySelectorAll('.check input')].every(c=>c.checked);$('completeQ').disabled=(!enough||!reviewed)&&!r.complete;$('completeQ').title=!enough?'Lengkapkan pemilihan isi dahulu':!reviewed?'Tandakan semua kriteria semakan dahulu':'';$('bookmarkQ').textContent=r.bookmark?'★ Ditandai':'☆ Tanda buku';$('completeQ').textContent=r.complete?'Tandakan belum selesai':'Tandakan latihan selesai'}
+function bindWork(x,k,choices){const r=rec(x.id);r.attempted=true;const restoredChecks=[...(r.checks||[])];const key=()=>k==='cerita'?'plot'+r.choice:k==='pendirian'?r.stance:'tema';const getFields=()=>k==='cerita'?['Watak dan latar',...narrativeOutlineLabels]:['Pendahuluan',...((r.picks?.[k==='pendirian'?r.stance:k]||[]).slice().sort().map(v=>{const [j,i]=v.split(':').map(Number);return x.arguments[k==='pendirian'?(r.stance==='tidak'?1:0):j][i].title})),'Penutup'];function buttons(){const enough=k==='imbang'?discussionSelection(x,r.picks?.imbang).ready:k==='cerita'||expoPlan(r.notes[key()]||{},r.developed?.[key()]||{}).every(entry=>expoValues(entry).isi.trim());const reviewed=[...document.querySelectorAll('.check input')].every(c=>c.checked);$('completeQ').disabled=(!enough||!reviewed)&&!r.complete;$('completeQ').title=!enough?'Lengkapkan pemilihan isi dahulu':!reviewed?'Tandakan semua kriteria semakan dahulu':'';$('bookmarkQ').textContent=r.bookmark?'★ Ditandai':'☆ Tanda buku';$('completeQ').textContent=r.complete?'Tandakan belum selesai':'Tandakan latihan selesai'}
 
-function narrativeDraft(store){
-  if(typeof store.essay==='string')return store.essay;
-  return storyStages.map((_,i)=>{
-    const part=store[i+1];
-    return Array.isArray(part)?part.filter(text=>typeof text==='string').join('\n'):typeof part==='string'?part:'';
-  }).filter(text=>text.trim()).join('\n\n');
+const narrativeOutlineLabels=['Awalan','Masalah','Klimaks','Penyelesaian','Penutup'];
+function narrativePart(store,number){
+  const part=store[number];
+  return Array.isArray(part)?part.filter(text=>typeof text==='string').join('\n'):typeof part==='string'?part:'';
 }
 function narrativeStudio(host,n,store){
-  const draft=narrativeDraft(store);
-  const mode=store.writingMode==='book'||store.writingMode==='type'?store.writingMode:draft?'type':'';
+  const parts=narrativeOutlineLabels.map((_,i)=>narrativePart(store,i+1));
+  const draft=typeof store.essay==='string'?store.essay:'';
+  const mode=store.writingMode==='book'||store.writingMode==='type'?store.writingMode:(draft.trim()||parts.some(part=>part.trim()))?'type':'';
   const reminder=x.category==='Naratif-Deskriptif'
     ? 'Pada saat penting, gambarkan apa yang watak lakukan, alami dan rasai.'
     : 'Tunjukkan sebab watak bertindak dan kesan tindakannya.';
@@ -331,7 +333,7 @@ function narrativeStudio(host,n,store){
   const note=(label,text)=>typeof text==='string'&&text.trim()
     ? `<div><strong>${label}</strong><p>${esc(text)}</p></div>`:'';
   const notes=note('Watak',n.characters)+note('Jalan cerita',n.synopsis);
-  host.innerHTML=`<p>Semak catatan kamu. Kemudian, tulis karangan lengkap dalam buku atau taip di sini.</p>
+  host.innerHTML=`<p>Rujuk catatan kamu dan bina rangka karangan dalam buku atau taip di sini.</p>
     <div class="narrativeModes" role="group" aria-label="Cara menulis">
       <button type="button" data-narrative-mode="book" aria-pressed="${mode==='book'}">Tulis dalam buku</button>
       <button type="button" data-narrative-mode="type" aria-pressed="${mode==='type'}">Taip di sini</button>
@@ -344,11 +346,15 @@ function narrativeStudio(host,n,store){
         <button type="button" id="editNarrativePlan">Ubah rancangan</button>
       </details>
       ${mode==='type'?`<div class="studioPlan narrativeEditor">
-        <label for="narrativeEssay"><strong>Karangan Saya</strong></label>
-        <textarea id="narrativeEssay" rows="14" aria-describedby="narrativeWords">
-${esc(draft)}</textarea>
+        <h3>Rangka Karangan Saya</h3>
+        ${draft.trim()?hint('Draf terdahulu','<p class="narrativePreviousDraft">'+esc(draft)+'</p>'):''}
+        ${narrativeOutlineLabels.map((label,i)=>`<div class="narrativePart">
+          <label for="narrativePart${i}"><strong>${label}</strong></label>
+          <textarea id="narrativePart${i}" data-narrative-part="${i+1}" rows="3">
+${esc(parts[i])}</textarea>
+        </div>`).join('')}
         <p id="narrativeWords" class="muted" aria-live="polite"></p>
-        <button type="button" id="copyNarrative">Salin karangan</button>
+        <button type="button" id="copyNarrative">Salin rangka</button>
       </div>`:''}
     </div>
     <p class="narrativeReminder">${reminder}</p>
@@ -367,28 +373,31 @@ ${esc(draft)}</textarea>
     $('storyCharacters').focus({preventScroll:true});
     $('storyCharacters').scrollIntoView({block:'center'});
   };
-  const editor=$('narrativeEssay');
-  if(!editor)return;
+  const fields=[...host.querySelectorAll('[data-narrative-part]')];
+  if(!fields.length)return;
   const updateCount=()=>{
-    $('narrativeWords').textContent=editor.value.trim().split(/\s+/).filter(word=>/[\p{L}\p{N}]/u.test(word)).length+' patah perkataan';
+    const count=fields.map(field=>field.value).join(' ').trim().split(/\s+/)
+      .filter(word=>/[\p{L}\p{N}]/u.test(word)).length;
+    $('narrativeWords').textContent=count+' patah perkataan';
   };
   updateCount();
-  editor.oninput=()=>{
-    store.essay=editor.value;
+  fields.forEach(field=>field.oninput=()=>{
+    store[field.dataset.narrativePart]=field.value;
     r.complete=false;
     buttons();
     updateJourney(r.stage);
     updateCount();
     persist();
-  };
+  });
   $('copyNarrative').onclick=async()=>{
+    const text=fields.map((field,i)=>field.value.trim()?narrativeOutlineLabels[i]+'\n'+field.value:'')
+      .filter(Boolean).join('\n\n');
+    if(!text){$('studioStatus').textContent='Isi rangka dahulu.';return}
     try{
-      await navigator.clipboard.writeText(editor.value);
-      $('studioStatus').textContent='Karangan disalin.';
+      await navigator.clipboard.writeText(text);
+      $('studioStatus').textContent='Rangka disalin.';
     }catch{
-      editor.focus();
-      editor.select();
-      $('studioStatus').textContent='Teks dipilih. Salin karangan kamu.';
+      $('studioStatus').textContent='Gunakan Muat turun rangka untuk menyimpan salinan.';
     }
   };
 }
@@ -596,7 +605,7 @@ $('downloadPlan').onclick=()=>{
       'Pengenalan\n'+(store.expoIntro??n.Pendahuluan??''),...argumentsText,'Penutup\n'+(store.expoClosing??n.Penutup??''),...discussionArchive(n,store).map(text=>'Draf terdahulu\n'+text)].join('\n\n'));
     return;
   }
-  const n=r.notes[key()]||{};const choice=k==='cerita'?'Jalan cerita saya':k==='pendirian'?r.stance:'';const fields=getFields();const developed=r.developed?.[key()]||{};const txt=['TEMAN MENULIS G3 — RANGKA KARANGAN',x.period+' · '+x.category,x.practiceQuestion?'Soalan latihan (teks disunting)':'Soalan',practiceText(x),choice,...(k==='cerita'?['Watak-watak: '+(n.characters||''),'Jalan cerita: '+(n.synopsis||'')]:[]),...fields.map((v,i)=>v+'\n'+(n[k==='cerita'?i:v]||'(Belum diisi)')+((i===1&&developed.opening!==undefined&&developed.opening!==''?'\nJenis permulaan: '+['Dialog/Monolog','Imbas Kembali','Bunyi','Penerangan Latar'][Number(developed.opening)]:'')+'\n'+(Array.isArray(developed[i])?developed[i].filter(Boolean).join('\n'):developed[i]||'')))].join('\n\n');downloadOutline(txt+(typeof developed.essay==='string'&&developed.essay.trim()?'\n\nKarangan Saya\n'+developed.essay:''))};
+  const n=r.notes[key()]||{};const choice=k==='cerita'?'Jalan cerita saya':k==='pendirian'?r.stance:'';const fields=getFields();const developed=r.developed?.[key()]||{};const txt=['TEMAN MENULIS G3 — RANGKA KARANGAN',x.period+' · '+x.category,x.practiceQuestion?'Soalan latihan (teks disunting)':'Soalan',practiceText(x),choice,...(k==='cerita'?['Watak-watak: '+(n.characters||''),'Jalan cerita: '+(n.synopsis||'')]:[]),...fields.map((v,i)=>v+'\n'+(n[k==='cerita'?i:v]||'(Belum diisi)')+((i===1&&developed.opening!==undefined&&developed.opening!==''?'\nJenis permulaan: '+['Dialog/Monolog','Imbas Kembali','Bunyi','Penerangan Latar'][Number(developed.opening)]:'')+'\n'+(Array.isArray(developed[i])?developed[i].filter(Boolean).join('\n'):developed[i]||'')))].join('\n\n');downloadOutline(txt+(typeof developed.essay==='string'&&developed.essay.trim()?'\n\nDraf terdahulu\n'+developed.essay:''))};
 function downloadOutline(txt){const u=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='Rangka-'+x.id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 Object.defineProperty(r,'redraw',{value:draw,writable:true,configurable:true,enumerable:false});draw();buttons();return r.stage||0}
 const visualPaths={
